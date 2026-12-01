@@ -2,58 +2,38 @@
   var d = document, WA = '5513997226542';
   var reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ---------- hero: órbita dos Drops ----------
-     O círculo da logo vira órbita: as peças giram em volta do DA/Cal e param uma a uma na frente.
-     Passo de 45° a cada 5 s (giro de 1,1 s); a peça da frente fica nítida e parada. Só transform/opacity. */
-  var orb = d.getElementById('orbita'), cards = [].slice.call(orb.querySelectorAll('.o-card')), leg = d.getElementById('oLeg');
-  var N = cards.length, PASSO = 2 * Math.PI / N, CICLO = 5000, GIRO = 1100;
-  var ang = 0, de = 0, para = 0, tg = 0, t0 = 0, frente = 0, pausa = false, visivel = true, RX = 300, RY = 60, entrada = 0, cel = false;
-  function medir() {
-    var oh = orb.clientHeight, cw = cards[0].offsetWidth;
-    cel = innerWidth < 700;
-    RY = oh * (cel ? .12 : .17);
-    RX = Math.max(60, Math.min(oh * .98, innerWidth / 2 - cw * (cel ? .62 : .75) / 2 - 12));
+  /* ---------- hero: a peça abre em close e afasta até inteira, com a ficha ao lado ----------
+     ~1,3 s por abertura, ciclo de 5 s, 8 peças. Só transform/opacity. */
+  var hero = d.getElementById('inicio');
+  var OBRAS_H = [{"n": "001", "f": [0.45, 0.33], "z": 2.6, "alt": "6º Drop Artístico, tatuagem de Thalison da Cal", "a": ["6º Drop Artístico", "Pássaro no outono"], "b": ["Realismo colorido", "Perna"]}, {"n": "003", "f": [0.5, 0.25], "z": 2.6, "alt": "2º Drop Artístico, tatuagem de Thalison da Cal", "a": ["2º Drop Artístico", "Sombra e cor"], "b": ["Realismo colorido", "Antebraço"]}, {"n": "043_2", "f": [0.6, 0.36], "z": 2.4, "alt": "Primeira de 2026, tatuagem de Thalison da Cal", "a": ["Primeira de 2026", "8h48 de sessão"], "b": ["Realismo colorido", "Laranja e preto"]}, {"n": "007", "f": [0.6, 0.42], "z": 2.4, "alt": "Atlas, tatuagem de Thalison da Cal", "a": ["Atlas", "O peso do mundo"], "b": ["Preto e cinza", "Braço e ombro"]}, {"n": "068", "f": [0.48, 0.52], "z": 2.4, "alt": "Último drop de 2024, tatuagem de Thalison da Cal", "a": ["Último drop de 2024", "28 horas de dedicação"], "b": ["Realismo colorido", "Samurai e dragão"]}, {"n": "084_1", "f": [0.45, 0.35], "z": 2.6, "alt": "Tigre, tatuagem de Thalison da Cal", "a": ["Tigre", "Olhar em cor"], "b": ["Realismo colorido", "Braço"]}, {"n": "051", "f": [0.5, 0.3], "z": 2.6, "alt": "Jesus, tatuagem de Thalison da Cal", "a": ["Jesus", "Contraste extremo"], "b": ["Preto e cinza", "Fé"]}, {"n": "066", "f": [0.52, 0.25], "z": 2.6, "alt": "4º Drop Artístico, tatuagem de Thalison da Cal", "a": ["4º Drop Artístico", "Super Mario"], "b": ["Realismo colorido", "Perna"]}];
+  var CICLO = 5000, ZOOM = 1300, EASE = 'cubic-bezier(.2,.75,.1,1)';
+  var jan = d.getElementById('qJanela'), fA = d.getElementById('fichaA'), fB = d.getElementById('fichaB');
+  OBRAS_H.forEach(function (o, i) { if (i) { var im = new Image(); im.src = 'img/g/' + o.n + '.webp'; } });
+  function ficha(el, v) {
+    el.classList.add('troca');
+    setTimeout(function () { el.querySelector('.f-t').textContent = v[0]; el.querySelector('.f-s').textContent = v[1]; el.classList.remove('troca'); }, 300);
   }
-  function ease(x) { return 1 - Math.pow(1 - x, 3); }
-  function desenhar() {
-    var e = ease(Math.min(1, entrada));
-    cards.forEach(function (c, i) {
-      var th = i * PASSO - ang, z = Math.cos(th), x = Math.sin(th) * RX * e, y = z * RY * e;
-      var s = (cel ? .42 + .58 * (z + 1) / 2 : .5 + .5 * (z + 1) / 2) * (.6 + .4 * e);
-      var v = Math.max(0, Math.min(1, (z - (cel ? -.35 : -1.1)) / (cel ? .75 : 1.2)));
-      c.style.transform = 'translate(-50%,-50%) translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) scale(' + s.toFixed(3) + ')';
-      c.style.zIndex = 100 + Math.round(z * 50);
-      c.style.setProperty('--sombra', ((1 - z) / 2 * .72).toFixed(3));
-      c.style.opacity = (Math.min(1, entrada * 1.6) * v).toFixed(3);
-      c.classList.toggle('frente', z > .98);
-    });
-  }
-  function legenda(i) {
-    var c = cards[i]; leg.classList.add('troca');
-    setTimeout(function () { leg.innerHTML = '<b>' + c.dataset.t + '</b><span>' + c.dataset.s + '</span>'; leg.classList.remove('troca'); }, 260);
-  }
-  function quadro(t) {
-    if (entrada < 1) entrada = Math.min(1, (t - t0) / 900);
-    if (para !== de) {
-      var k = Math.min(1, (t - tg) / GIRO); ang = de + (para - de) * ease(k);
-      if (k >= 1) de = para;
+  function abrir(i, primeira) {
+    var o = OBRAS_H[i], im = jan.querySelector('img:last-child');
+    if (!primeira) {
+      im = d.createElement('img'); im.src = 'img/g/' + o.n + '.webp'; im.alt = o.alt; im.width = 1280; im.height = 1600;
+      jan.appendChild(im);
+      var velhas = [].slice.call(jan.querySelectorAll('img')).slice(0, -1);
+      setTimeout(function () { velhas.forEach(function (v) { v.remove(); }); }, 450);
+      ficha(fA, o.a); ficha(fB, o.b);
     }
-    if (visivel) desenhar();
-    requestAnimationFrame(quadro);
+    im.style.transformOrigin = (o.f[0] * 100) + '% ' + (o.f[1] * 100) + '%';
+    im.animate([{ transform: 'scale(' + o.z + ')', opacity: 0 }, { opacity: 1, offset: .16 }, { transform: 'scale(1)', opacity: 1 }],
+      { duration: ZOOM, easing: EASE, fill: 'both' });
+    im.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.03)' }], { duration: CICLO - ZOOM, delay: ZOOM, easing: 'linear', fill: 'forwards' });
   }
-  function proximo() {
-    if (pausa || !visivel || d.hidden || para !== de) return;
-    de = ang; para = ang + PASSO; tg = performance.now(); frente = (frente + 1) % N; legenda(frente);
+  if (!reduz) {
+    var atual = 0, vis = true;
+    new IntersectionObserver(function (e) { vis = e[0].isIntersecting; }).observe(jan);
+    abrir(0, true);
+    setInterval(function () { if (!vis || d.hidden) return; atual = (atual + 1) % OBRAS_H.length; abrir(atual); }, CICLO);
   }
-  medir(); addEventListener('resize', function () { medir(); desenhar(); });
-  if (reduz) { entrada = 1; desenhar(); }
-  else {
-    t0 = performance.now(); requestAnimationFrame(quadro);
-    setInterval(proximo, CICLO);
-    new IntersectionObserver(function (e) { visivel = e[0].isIntersecting; }).observe(orb);
-    orb.addEventListener('mouseenter', function () { pausa = true; });
-    orb.addEventListener('mouseleave', function () { pausa = false; });
-  }
+  requestAnimationFrame(function () { setTimeout(function () { hero.classList.add('pronto'); }, 30); });
 
   /* ---------- topo e gaveta ---------- */
   var topo = d.getElementById('topo'), gav = d.getElementById('gaveta'), burger = d.getElementById('burger');
