@@ -2,54 +2,57 @@
   var d = document, WA = '5513997226542';
   var reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ---------- hero: o Método Dacal ----------
-     Cada peça monta no quadro na ordem dele: estrutura (traço), luz (valores), leitura (a peça inteira em cor).
-     Peça completa em ~1,6 s, ciclo de 5 s. Só opacity/transform. */
-  var PECAS = [
-    { n: 'drop6', t: '6º Drop Artístico', s: 'Perna, realismo colorido', alt: '6º Drop Artístico: pássaro em cor na perna' },
-    { n: 'drop2', t: '2º Drop Artístico', s: 'Antebraço, sombra e cor', alt: '2º Drop Artístico: rosto feminino em sombra e cor' },
-    { n: 'ano2026', t: 'Primeira sessão de 2026', s: '8h48 de sessão', alt: 'Rosto em laranja e preto, primeira sessão de 2026' },
-    { n: 'drop28h', t: 'Último drop de 2024', s: '28 horas de dedicação', alt: 'Máscara de samurai com dragão dourado' }
-  ];
-  var CICLO = 5000, T_LUZ = 550, T_COR = 1100, FADE = 480, EASE = 'cubic-bezier(.16,.84,.32,1)';
-  var jan = d.getElementById('qJanela'), passos = d.querySelectorAll('#metodo-h li'), ficha = d.getElementById('ficha');
-  PECAS.forEach(function (p, i) { if (!i) return; ['e', 'l', 'c'].forEach(function (k) { var im = new Image(); im.src = 'img/h/' + p.n + '-' + k + '.webp'; }); });
-  function passo(i) { passos.forEach(function (li, k) { li.classList.toggle('on', k === i); }); }
-  function aparece(el, delay) {
-    return el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE, delay: delay, easing: EASE, fill: 'both' });
+  /* ---------- hero: órbita dos Drops ----------
+     O círculo da logo vira órbita: as peças giram em volta do DA/Cal e param uma a uma na frente.
+     Passo de 45° a cada 5 s (giro de 1,1 s); a peça da frente fica nítida e parada. Só transform/opacity. */
+  var orb = d.getElementById('orbita'), cards = [].slice.call(orb.querySelectorAll('.o-card')), leg = d.getElementById('oLeg');
+  var N = cards.length, PASSO = 2 * Math.PI / N, CICLO = 5000, GIRO = 1100;
+  var ang = 0, de = 0, para = 0, tg = 0, t0 = 0, frente = 0, pausa = false, visivel = true, RX = 300, RY = 60, entrada = 0, cel = false;
+  function medir() {
+    var oh = orb.clientHeight, cw = cards[0].offsetWidth;
+    cel = innerWidth < 700;
+    RY = oh * (cel ? .12 : .17);
+    RX = Math.max(60, Math.min(oh * .98, innerWidth / 2 - cw * (cel ? .62 : .75) / 2 - 12));
   }
-  var timers = [];
-  function montar(pilha, primeira) {
-    timers.forEach(clearTimeout); timers = [];
-    var e = pilha.querySelector('.e'), l = pilha.querySelector('.l'), c = pilha.querySelector('.c');
-    if (!primeira) aparece(pilha, 0);
-    pilha.animate([{ transform: 'scale(1.035)' }, { transform: 'scale(1)' }], { duration: T_COR + FADE, easing: EASE, fill: 'both' });
-    passo(0);
-    aparece(l, T_LUZ); aparece(c, T_COR);
-    timers.push(setTimeout(function () { passo(1); }, T_LUZ));
-    timers.push(setTimeout(function () { passo(2); }, T_COR));
+  function ease(x) { return 1 - Math.pow(1 - x, 3); }
+  function desenhar() {
+    var e = ease(Math.min(1, entrada));
+    cards.forEach(function (c, i) {
+      var th = i * PASSO - ang, z = Math.cos(th), x = Math.sin(th) * RX * e, y = z * RY * e;
+      var s = (cel ? .42 + .58 * (z + 1) / 2 : .5 + .5 * (z + 1) / 2) * (.6 + .4 * e);
+      var v = Math.max(0, Math.min(1, (z - (cel ? -.35 : -1.1)) / (cel ? .75 : 1.2)));
+      c.style.transform = 'translate(-50%,-50%) translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) scale(' + s.toFixed(3) + ')';
+      c.style.zIndex = 100 + Math.round(z * 50);
+      c.style.setProperty('--sombra', ((1 - z) / 2 * .72).toFixed(3));
+      c.style.opacity = (Math.min(1, entrada * 1.6) * v).toFixed(3);
+      c.classList.toggle('frente', z > .98);
+    });
   }
-  function trocar(i) {
-    var p = PECAS[i], pilha = d.createElement('div');
-    pilha.className = 'pilha';
-    pilha.innerHTML = '<img class="e" src="img/h/' + p.n + '-e.webp" alt="" width="1000" height="1250">' +
-      '<img class="l" src="img/h/' + p.n + '-l.webp" alt="" width="1000" height="1250">' +
-      '<img class="c" src="img/h/' + p.n + '-c.webp" alt="' + p.alt + '" width="1000" height="1250">';
-    pilha.style.opacity = 0;
-    jan.appendChild(pilha);
-    var velhas = [].slice.call(jan.querySelectorAll('.pilha')).slice(0, -1);
-    setTimeout(function () { velhas.forEach(function (v) { v.remove(); }); }, FADE + 60);
-    ficha.classList.add('troca');
-    setTimeout(function () { ficha.querySelector('.f-t').textContent = p.t; ficha.querySelector('.f-s').textContent = p.s; ficha.classList.remove('troca'); }, 300);
-    montar(pilha);
+  function legenda(i) {
+    var c = cards[i]; leg.classList.add('troca');
+    setTimeout(function () { leg.innerHTML = '<b>' + c.dataset.t + '</b><span>' + c.dataset.s + '</span>'; leg.classList.remove('troca'); }, 260);
   }
-  if (reduz) {
-    jan.querySelectorAll('.pilha img').forEach(function (im) { im.style.opacity = 1; }); passo(2);
-  } else {
-    var atual = 0, vis = true;
-    new IntersectionObserver(function (e) { vis = e[0].isIntersecting; }).observe(jan);
-    montar(jan.querySelector('.pilha'), true);
-    setInterval(function () { if (!vis || d.hidden) return; atual = (atual + 1) % PECAS.length; trocar(atual); }, CICLO);
+  function quadro(t) {
+    if (entrada < 1) entrada = Math.min(1, (t - t0) / 900);
+    if (para !== de) {
+      var k = Math.min(1, (t - tg) / GIRO); ang = de + (para - de) * ease(k);
+      if (k >= 1) de = para;
+    }
+    if (visivel) desenhar();
+    requestAnimationFrame(quadro);
+  }
+  function proximo() {
+    if (pausa || !visivel || d.hidden || para !== de) return;
+    de = ang; para = ang + PASSO; tg = performance.now(); frente = (frente + 1) % N; legenda(frente);
+  }
+  medir(); addEventListener('resize', function () { medir(); desenhar(); });
+  if (reduz) { entrada = 1; desenhar(); }
+  else {
+    t0 = performance.now(); requestAnimationFrame(quadro);
+    setInterval(proximo, CICLO);
+    new IntersectionObserver(function (e) { visivel = e[0].isIntersecting; }).observe(orb);
+    orb.addEventListener('mouseenter', function () { pausa = true; });
+    orb.addEventListener('mouseleave', function () { pausa = false; });
   }
 
   /* ---------- topo e gaveta ---------- */
@@ -62,21 +65,17 @@
 
   /* ---------- entrada ao rolar ---------- */
   var io = new IntersectionObserver(function (es) {
-    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('vis'); io.unobserve(e.target); } });
+    var meio = innerWidth / 2; es.forEach(function (e) { if (!e.isIntersecting) return; var r = e.boundingClientRect, dist = Math.abs(r.left + r.width / 2 - meio) / meio; e.target.style.transitionDelay = Math.round(Math.min(1, dist) * 240) + 'ms'; e.target.classList.add('vis'); io.unobserve(e.target); });
   }, { rootMargin: '0px 0px -6% 0px' });
-  function observar() { d.querySelectorAll('.rev:not(.vis),.item:not(.vis):not(.sai)').forEach(function (el, i) { el.style.transitionDelay = (i % 4) * 70 + 'ms'; io.observe(el); }); }
+  function observar() { d.querySelectorAll('.rev:not(.vis),.item:not(.vis):not(.sai)').forEach(function (el) { io.observe(el); }); }
 
   /* ---------- portfólio ---------- */
   var grade = d.getElementById('grade'), mais = d.getElementById('mais'), filtro = 'todos';
   var passoN = matchMedia('(max-width:640px)').matches ? 12 : 24, limite = passoN;
-  d.querySelectorAll('.filtros button').forEach(function (b) {
-    var n = b.dataset.f === 'todos' ? OBRAS.length : OBRAS.filter(function (p) { return p.f === b.dataset.f; }).length;
-    var c = d.createElement('sup'); c.textContent = n; b.appendChild(c);
-  });
   OBRAS.forEach(function (p, i) {
     var f = d.createElement('figure'); f.className = 'item'; f.tabIndex = 0; f.dataset.i = i;
     f.setAttribute('role', 'button'); f.setAttribute('aria-label', 'Ampliar: ' + p.t);
-    f.innerHTML = '<div class="fr"><img src="img/p/' + p.c + '.webp" alt="' + p.t + ', tatuagem de Thalison da Cal" width="720" height="900"></div><figcaption>' + p.t + '</figcaption>';
+    f.innerHTML = '<div class="fr"><img src="img/p/' + p.c + '.webp" alt="' + p.t + ', tatuagem de Thalison da Cal" width="720" height="900"></div>';
     grade.appendChild(f);
   });
   var itens = [].slice.call(grade.children);
@@ -89,12 +88,6 @@
     observar();
   }
   aplicar();
-  d.querySelectorAll('.filtros button').forEach(function (b) {
-    b.addEventListener('click', function () {
-      d.querySelectorAll('.filtros button').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
-      filtro = b.dataset.f; limite = passoN; aplicar();
-    });
-  });
   mais.addEventListener('click', function () { limite += passoN; aplicar(); });
 
   /* lightbox */
